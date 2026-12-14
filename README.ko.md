@@ -2,6 +2,8 @@
 
 [English](README.md) | 한국어
 
+**Elasticsearch 노드가 느린 원인이 디스크인지, 그렇다면 누가 고쳐야 하는지 OS에서 확인합니다.**
+
 Elasticsearch 노드 디스크 I/O 읽기 전용 진단 도구 (VMware vSAN Guest, bare-metal, SAN, 그 밖의 hypervisor, OS 레벨)
 
 Elasticsearch 노드의 디스크가 지금 정상인지, 문제라면 원인이 어디에 있는지를 OS에서 판정합니다.

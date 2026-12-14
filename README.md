@@ -2,6 +2,8 @@
 
 English | [한국어](README.ko.md)
 
+**Find out, from the OS, whether the disk is why an Elasticsearch node is slow, and who should fix it.**
+
 Read-only disk I/O diagnostic tool for Elasticsearch nodes (VMware vSAN guests, bare-metal, SAN, other hypervisors, OS level)
 
 It tells you, from the OS, whether the disks on an Elasticsearch node are healthy right now and, if not, where the cause is.
