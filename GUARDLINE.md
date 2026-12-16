@@ -1,9 +1,11 @@
 # Elasticsearch Node Disk Guardline (VMware · bare-metal · SAN)
 
+**Bundle commands are for isolated labs only. Read the [production instructions](README.md) first.**
+
 English | [한국어](GUARDLINE.ko.md)
 
 This document sets the **baseline for preventing** disk problems from making Elasticsearch unstable.
-It uses the same checks and thresholds as the diagnostic tool (`es_disk_collect.sh`). Read it side by side with the "Best practice checklist" in the report.
+It uses the same checks and thresholds as the diagnostic tool (`es_disk_bundle.sh`). Read it side by side with the "Best practice checklist" in the report.
 
 Each item is tagged with its source type.
 
@@ -161,7 +163,7 @@ This toolkit does not change anything. Follow these principles when you apply th
 
 | When | What to do |
 |---|---|
-| Before installing ES | Check OS settings and layout with `es_disk_collect.sh --no-es` (performance verdict comes after load is in place) |
+| Before installing ES | Check OS settings and layout with `es_disk_bundle.sh --lab-only --no-es` (performance verdict comes after load is in place) |
 | First peak after go-live | Run the collector and keep the report as the baseline |
 | Once a quarter | Run the collector and the cluster probe during peak hours and compare with the baseline |
 | Before and after a configuration change | Run the collector at the same time of day and compare |
