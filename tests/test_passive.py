@@ -30,7 +30,7 @@ class Passive(unittest.TestCase):
         self.write("sys/dev/block/8:0/uevent", "DEVNAME=sda")
         self.write("sys/dev/block/253:0/queue/nr_requests", "64")
 
-    def probe(self, *args, rc=0, last=LAST, seq="10", clock="125.00"):
+    def probe(self, *args, rc=0, last=LAST, seq="10", clock="125.00", between=":"):
         self.write("proc/uptime","120.00 0.00")
         self.write("proc/stat", "cpu 100 0 0 100 0 0 0 0 0 0")
         self.write("sys/dev/block/253:0/stat",FIRST)
@@ -42,6 +42,7 @@ class Passive(unittest.TestCase):
           echo '%s 0' > ./proc/uptime
           echo 'cpu 150 0 0 130 10 0 0 10 0 0' > ./proc/stat
         }""" % (last, seq, clock))
+        text = text.replace("} || fail 4 'E_SLEEP", between+"\n} || fail 4 'E_SLEEP")
         self.write("test.sh", text)
         result = subprocess.run(["/bin/bash", "-p", "test.sh", *args], cwd=self.root,
                                 env={"ES_API_KEY": "secret", "ES_PATH_CONF": "/not-used"},
@@ -102,6 +103,40 @@ class Passive(unittest.TestCase):
         for params in ({"last":"0 "*11}, {"last":"broken"}, {"seq":"11"}, {"clock":"119.00"}):
             self.assertNotIn("read_iops=", self.probe(*args, rc=4, **params))
         self.assertIn("read_await_ms=unknown", self.probe(*args,last=FIRST))
+
+    def test_guest_to_html(self):
+        from es_disk_report import read_guest, render
+        (self.root/"sys/dev/block/8:0/tree/target/disk").mkdir(parents=True)
+        (self.root/"sys/dev/block/8:0/device").symlink_to("tree/target/disk")
+        self.write("sys/dev/block/8:0/tree/scsi_host/host0/proc_name","vmw_pvscsi")
+        for args,mode in [((),"guest"),(("-p","/es"),"snapshot"),(("-p","/es","--interval","5"),"interval")]:
+            output=self.probe(*args)
+            (self.root/"saved").write_text(output)
+            guest=read_guest(self.root/"saved")
+            self.assertEqual(guest["mode"],mode)
+            html=render({"nodes":[], "guest":guest},"ko")
+            if mode=="interval":
+                self.assertIn("vmw_pvscsi",html)
+                self.assertEqual(guest["metrics"]["write_await_ms"],10)
+                self.assertEqual(guest["confidence"],"low")
+            for invalid in (output.split("complete=")[0], output+output, output.replace("vmware","<script>")):
+                (self.root/"saved").write_text(invalid)
+                with self.assertRaises(ValueError):
+                    read_guest(self.root/"saved")
+
+    def test_mount_and_topology_drift(self):
+        for action in ("echo '22 1 253:0 / /es rw - xfs src rw' > proc/self/mountinfo",
+                       "echo '22 1 8:1 / /es rw - xfs src rw' > proc/self/mountinfo",
+                       "echo '8:2' > sys/dev/block/253:0/slaves/sda/dev",
+                       "echo '11' > sys/dev/block/8:0/diskseq"):
+            with self.subTest(action=action):
+                self.setUp()
+                result=self.probe("-p","/es/data","--interval","5",between=action,rc=4)
+                self.assertNotIn("read_iops=",result)
+
+    def test_interval_mismatch(self):
+        for clock in ("120.01","140.00"):
+            self.assertIn("E_CLOCK",self.probe("--device","253:0","--interval","5",clock=clock,rc=4))
 
     def test_reject_options(self):
         for args in (("-o","/tmp"),("--es-url","http://localhost"),("--smart",),("-p",),

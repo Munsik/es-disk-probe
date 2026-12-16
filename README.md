@@ -24,6 +24,20 @@ Inputs are limited to 64 MiB each. Output uses file-local node ordinals and omit
 
 Verify cluster identity separately. The tool compares available bytes (current minus baseline) only for matching cluster names, node IDs and capacity with increasing fs timestamps. Identical capacity cannot establish device continuity.
 
+### Workstation reports
+
+Keep `es_disk_offline.py` and `es_disk_report.py` together. Redirect output only on the analyst workstation.
+
+```bash
+python3 -B es_disk_offline.py current.json --peer 1 --html --lang en > nodes.html
+python3 -B es_disk_offline.py --guest guest.txt --html --lang en > guest.html
+python3 -B es_disk_offline.py current.json --guest guest.txt --html --lang en > review.html
+```
+
+Peer comparisons use snapshot-local ordinals. Choose a node with a comparable role and workload. Differences are percentage points of available space, active merge count and write queue depth. Baselines with failed nodes, inconsistent counts or conflicting cluster UUIDs are rejected. If a UUID is missing, first verify both sources independently and only then add `--confirm-same-cluster`. A partial single snapshot remains viewable.
+
+Guest input accepts one previously captured complete passive-v2 stdout record up to 32 KiB. Never assume it matches a particular node or timestamp. Confidence describes the completeness of capacity or interval evidence. Complete capacity evidence ranks high. Limited coverage or manual identity confirmation caps confidence at medium. Partial evidence and missing device continuity lower confidence. Missing or incomparable data stays unknown. A single guest interval never ranks above medium.
+
 ## Guest observation only when permitted
 
 Run in the native Linux guest as an ordinary user. No installation, sudo, credentials, Python, chmod or ES connection required. Do not redirect output to a file. Pick one example and substitute an independently verified path or major:minor.
@@ -39,6 +53,8 @@ Run in the native Linux guest as an ordinary user. No installation, sudo, creden
 - Device mode uses a numeric Linux major:minor. The topology display follows up to eight block layers with depth limited to four. Do not sum parent, partition and device-mapper statistics.
 - An explicit interval takes two samples 5-60 seconds apart using sleep and awk. A single snapshot cannot establish latency. No completed operations means unknown await. Interval means cannot establish p95.
 - The passive script reads kernel metadata. It never opens raw disks, scans processes, reads application files, runs hardware commands, contacts ES, connects to the network, modifies settings, writes temporary files or generates reports. Any execution consumes some CPU and memory. Program loading, access times and audit logs may have side effects.
+
+Path observations recheck mount ID, major:minor and filesystem. Interval mode also compares block relationships and available disk sequences. It stops with exit 4 on observed changes, topology limits or elapsed time outside the requested interval minus 0.021 seconds to 120% plus 0.021 seconds. Transient changes reversed between samples can go undetected. Where exposed, SCSI host metadata distinguishes PVSCSI and VirtIO SCSI. NVMe alone cannot prove physical media.
 
 ## Interpreting VM and HCI signals
 
