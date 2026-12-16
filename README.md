@@ -38,7 +38,15 @@ Peer comparisons use snapshot-local ordinals. Choose a node with a comparable ro
 
 Guest input accepts one previously captured complete passive-v2 stdout record up to 32 KiB. Never assume it matches a particular node or timestamp. Confidence describes the completeness of capacity or interval evidence. Complete capacity evidence ranks high. Limited coverage or manual identity confirmation caps confidence at medium. Partial evidence and missing device continuity lower confidence. Missing or incomparable data stays unknown. A single guest interval never ranks above medium.
 
-## Guest observation only when permitted
+### Compare two guest windows
+
+Use two existing passive-v2 intervals on the workstation. Independently confirm the same guest and disk first. Both need timestamps, which can be missing on Bash before 4.2. Overlapping or reversed intervals, different requested durations or changed device topology block comparison. Reused device numbers may go undetected.
+
+```bash
+python3 -B es_disk_offline.py --guest current.txt --guest-baseline before.txt --confirm-same-guest --html --lang en > comparison.html
+```
+
+Bars share a scale within each row. Deltas are current minus previous, in percentage points for percentages. No completions means N/A for that direction’s await. Check load and I/O mix before interpreting changes.\n\n## Guest observation only when permitted
 
 Run in the native Linux guest as an ordinary user. No installation, sudo, credentials, Python, chmod or ES connection required. Do not redirect output to a file. Pick one example and substitute an independently verified path or major:minor.
 

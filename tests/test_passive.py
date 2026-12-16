@@ -124,6 +124,42 @@ class Passive(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     read_guest(self.root/"saved")
 
+    def test_guest_comparison(self):
+        from es_disk_report import read_guest, render, compare_guest
+        import re
+        def export(start,last):
+            raw=self.probe("--device","253:0","--interval","5",last=last)
+            raw=re.sub(r"sample_epoch_s=[0-9]+\n","",raw)
+            for i in (1,2):
+                raw=raw.replace("sample="+str(i),f"sample_epoch_s={start+5*(i-1)}\nsample={i}")
+            self.write("saved",raw.strip())
+            return read_guest(self.root/"saved")
+        old=export(100,FIRST)
+        new=export(200,LAST)
+        diff=compare_guest(new,old,True)
+        self.assertIsNone(diff["metrics"]["write_await_ms"]["delta"])
+        self.assertEqual(diff["metrics"]["read_iops"]["delta"],2)
+        self.assertEqual(diff["evidence"],"unknown")
+        html=render({"nodes":[],"guest":new,"guest_comparison":diff},"en")
+        self.assertIn("Guest interval comparison",html)
+        self.assertIn("Guest to backing devices",html)
+        with self.assertRaises(ValueError):
+            compare_guest(new,old,False)
+        for invalid in (new,dict(old,interval_s=10),dict(old,layers=old["layers"][:1]),
+                        dict(old,epoch_s=[]),dict(old,platform_hint="different")):
+            with self.assertRaises(ValueError):
+                compare_guest(new,invalid,True)
+
+    def test_tampered_metrics(self):
+        from es_disk_report import read_guest
+        raw=self.probe("--device","253:0","--interval","5")
+        for original,edited in (("read_iops=2.00","read_iops=999"),
+                                ("write_await_ms=10.000","write_await_ms=unknown"),
+                                ("parent=253:0","parent=8:1")):
+            self.write("saved",raw.replace(original,edited).strip())
+            with self.assertRaises(ValueError):
+                read_guest(self.root/"saved")
+
     def test_mount_and_topology_drift(self):
         for action in ("echo '22 1 253:0 / /es rw - xfs src rw' > proc/self/mountinfo",
                        "echo '22 1 8:1 / /es rw - xfs src rw' > proc/self/mountinfo",

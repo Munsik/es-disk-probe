@@ -143,9 +143,14 @@ def main():
                         help="Only after verifying both exports when a UUID is missing")
     parser.add_argument("--peer", type=int, help="Reference ordinal in this snapshot")
     parser.add_argument("--guest", type=Path, help="Previously captured passive-v2 stdout")
+    parser.add_argument("--guest-baseline", type=Path, help="Earlier guest interval")
+    parser.add_argument("--confirm-same-guest", action="store_true",
+                        help="Verify that the guest and target disk match across intervals")
     parser.add_argument("--html", action="store_true", help="Emit a standalone report to stdout")
     parser.add_argument("--lang", choices=["ko", "en"], default="ko")
     args = parser.parse_args()
+    if args.guest_baseline and not args.guest:
+        parser.error("--guest-baseline requires --guest")
     if not args.current and (not args.guest or args.baseline or args.peer is not None):
         parser.error("Supply a Nodes Stats export or --guest alone")
     try:
@@ -163,6 +168,10 @@ def main():
         if args.guest:
             from es_disk_report import read_guest
             data["guest"] = read_guest(args.guest)
+            if args.guest_baseline:
+                from es_disk_report import compare_guest
+                data["guest_comparison"] = compare_guest(data["guest"], read_guest(args.guest_baseline),
+                                                         args.confirm_same_guest)
         if args.html:
             from es_disk_report import render
             print(render(data, args.lang))
