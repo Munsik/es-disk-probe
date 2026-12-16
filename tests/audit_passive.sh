@@ -16,10 +16,12 @@ check() {
   if grep ' execve(' "$trace" | grep -Ev 'execve\("/(usr/)?bin/(bash|awk|sleep)"'; then exit 1; fi
 }
 check
+/usr/bin/time -f 'cost: default cpu_user=%U cpu_system=%S max_rss_KiB=%M fs_output=%O' /bin/bash -p es_disk_collect.sh
 if awk '$5=="/" && / - (ext4|xfs) / {ok=1} END { exit !ok }' /proc/self/mountinfo; then check -p /; fi
 for dev in /sys/dev/block/*; do
   if [[ -r "$dev/stat" ]]; then
     check --device "${dev##*/}" --hci --interval 5
+    /usr/bin/time -f 'cost: interval cpu_user=%U cpu_system=%S max_rss_KiB=%M fs_output=%O' /bin/bash -p es_disk_collect.sh --device "${dev##*/}" --hci --interval 5
     exit 0
   fi
 done

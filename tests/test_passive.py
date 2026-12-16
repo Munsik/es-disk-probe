@@ -108,6 +108,12 @@ class Passive(unittest.TestCase):
                      ("--device","../dev"),("-p","/es/../tmp"),("--interval","1"),("--lab-only",)):
             self.probe(*args,rc=2)
 
+    def test_cluster_guard(self):
+        p = subprocess.run(["/bin/bash", str(ROOT / "es_cluster_probe.sh"), "--deep"], cwd=self.root,
+                           capture_output=True, timeout=2)
+        self.assertEqual(2, p.returncode)
+        self.assertIn(b"--lab-only", p.stderr)
+
     def test_legacy_guard(self):
         p = subprocess.run(["/bin/bash", str(ROOT / "es_disk_bundle.sh")], cwd=self.root,
                            capture_output=True, timeout=2)

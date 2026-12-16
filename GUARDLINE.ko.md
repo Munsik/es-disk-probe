@@ -1,9 +1,11 @@
 # Elasticsearch 노드 디스크 Guardline (VMware · bare-metal · SAN)
 
+**전체 번들은 테스트 환경 전용입니다. [운영 지침](README.ko.md)을 먼저 확인하세요.**
+
 [English](GUARDLINE.md) | 한국어
 
 이 문서는 디스크 때문에 Elasticsearch가 불안정해지는 일을 **미리 막기 위한 기준**입니다.
-진단 도구(`es_disk_collect.sh`)가 점검하는 항목과 기준값이 같습니다. 리포트의 "Best practice 대조표"와 나란히 보면 됩니다.
+진단 도구(`es_disk_bundle.sh`)가 점검하는 항목과 기준값이 같습니다. 리포트의 "Best practice 대조표"와 나란히 보면 됩니다.
 
 기준마다 출처 종류를 붙였습니다.
 
@@ -161,7 +163,7 @@ Storage I/O Control·디스크 IOPS 한도, ESXi 경로 정책(Round Robin 등)�
 
 | 시점 | 할 일 |
 |---|---|
-| ES 설치 전 | `es_disk_collect.sh --no-es` 로 OS 설정·구성 점검 (성능 판정은 부하가 붙은 뒤) |
+| ES 설치 전 | `es_disk_bundle.sh --lab-only --no-es` 로 OS 설정·구성 점검 (성능 판정은 부하가 붙은 뒤) |
 | 서비스 투입 후 첫 피크 | 수집기 실행, 기준선(baseline) 리포트 보관 |
 | 분기 1회 | 피크 시간대에 수집기 + 클러스터 프로브 실행, 기준선과 비교 |
 | 설정 변경 전후 | 같은 시간대로 수집기 실행해 비교 |

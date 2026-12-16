@@ -9,8 +9,8 @@
 #  - Required privilege: cluster monitor (monitoring_user level). No admin account needed.
 #
 # Usage:
-#   ES_PASSWORD='***' ./es_cluster_probe.sh --es-url https://es:9200 --es-user elastic
-#   ES_API_KEY='...'  ./es_cluster_probe.sh --es-url https://es:9200 -g 120
+#   ES_PASSWORD='***' ./es_cluster_probe.sh --lab-only --es-url https://es:9200 --es-user elastic
+#   ES_API_KEY='...'  ./es_cluster_probe.sh --lab-only --es-url https://es:9200 -g 120
 #
 #   --es-url URL  ES address (default: tries localhost:9200 with http, then https)
 #   --es-user U   ES user. Password in env var ES_PASSWORD, API Key in ES_API_KEY
@@ -29,6 +29,11 @@
 # Output: <output>/escluster_<ts>/ and es_cluster_report.ko.html / .en.html inside it (auto-built if python3 is present)
 #       To view together with a node bundle:  es_disk_render.py <node bundle> --cluster <this directory>
 # =============================================================================
+if [[ ${1:-} != --lab-only ]]; then
+  printf '%s\n' 'Non-production only. Requires --lab-only before any flags. This makes network requests and writes files.' >&2
+  exit 2
+fi
+shift
 set -u
 umask 077
 # ── Language: --lang ko|en, otherwise ko when the locale starts with ko, else en ──
