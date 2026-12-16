@@ -17,11 +17,15 @@ check() {
 }
 check
 /usr/bin/time -f 'cost: default cpu_user=%U cpu_system=%S max_rss_KiB=%M fs_output=%O' /bin/bash -p es_disk_collect.sh
-if awk '$5=="/" && / - (ext4|xfs) / {ok=1} END { exit !ok }' /proc/self/mountinfo; then check -p /; fi
+if awk '$5=="/" && / - (ext4|xfs) / {ok=1} END { exit !ok }' /proc/self/mountinfo; then check -p / --interval 5; fi
 for dev in /sys/dev/block/*; do
   if [[ -r "$dev/stat" ]]; then
     check --device "${dev##*/}" --hci --interval 5
     /usr/bin/time -f 'cost: interval cpu_user=%U cpu_system=%S max_rss_KiB=%M fs_output=%O' /bin/bash -p es_disk_collect.sh --device "${dev##*/}" --hci --interval 5
+    # Only the CI harness captures stdout. No production output path exists.
+    /bin/bash -p es_disk_collect.sh --device "${dev##*/}" --hci --interval 5 > "$RUNNER_TEMP/observed.txt"
+    python3 -B es_disk_offline.py --guest "$RUNNER_TEMP/observed.txt" --html > "$RUNNER_TEMP/report.html"
+    grep -q 'Linux VM' "$RUNNER_TEMP/report.html"
     exit 0
   fi
 done

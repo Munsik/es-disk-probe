@@ -27,6 +27,8 @@ def load(path):
         raise ValueError("Expected a Nodes Stats response with nodes")
     if any(not isinstance(n, dict) for n in data["nodes"].values()):
         raise ValueError("Invalid node record")
+    if not any(snapshot(node)["has_stats"] for node in data["nodes"].values()):
+        raise ValueError("No supported disk, merge or queue metrics")
     return data
 
 
@@ -38,7 +40,7 @@ def snapshot(node):
     fs = node.get("fs") or {}
     io = fs.get("io_stats") if isinstance(fs, dict) else None
     devices = io.get("devices") if isinstance(io, dict) else None
-    return {
+    row = {
         "fs_timestamp_ms": number(node, "fs", "timestamp"),
         "capacity_bytes": size,
         "available_bytes": available,
@@ -51,14 +53,55 @@ def snapshot(node):
             for dev in devices if isinstance(dev, dict)
         ] if isinstance(devices, list) else None,
     }
+    row["has_stats"] = any(row[k] is not None for k in
+                           ("available_bytes", "merge_current", "write_queue")) or any(
+        value is not None for dev in row["devices"] or [] for value in dev.values())
+    return row
 
 
-def analyze(current, baseline=None):
+def identity(data, key):
+    value = data.get(key)
+    if value is None or value == "_na_":
+        return None
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("Invalid cluster identity")
+    return value
+
+
+def coverage(data):
+    counts = data.get("_nodes")
+    if counts is None:
+        return "unknown"
+    if not isinstance(counts, dict):
+        return "partial"
+    failed = number(data, "_nodes", "failed")
+    if failed != 0:
+        return "partial"
+    for key in ("successful", "total"):
+        if key in counts and number(counts, key) != len(data["nodes"]):
+            return "partial"
+    return "complete" if "total" in counts else "unknown"
+
+
+def analyze(current, baseline=None, confirm_same_cluster=False):
     result = {"scope": "existing_nodes_stats", "backend": "unverified",
               "failed_nodes": number(current, "_nodes", "failed"), "nodes": []}
+    result["coverage"] = coverage(current)
     if baseline is not None:
-        if not current.get("cluster_name") or current["cluster_name"] != baseline.get("cluster_name"):
+        name = identity(current, "cluster_name")
+        if not name or name != identity(baseline, "cluster_name"):
             raise ValueError("Baseline requires matching cluster names")
+        left = identity(current, "cluster_uuid")
+        right = identity(baseline, "cluster_uuid")
+        if left and right and left != right:
+            raise ValueError("Cluster UUID mismatch")
+        if not (left and right) and not confirm_same_cluster:
+            raise ValueError("Missing cluster UUID. Verify origin before --confirm-same-cluster")
+        result["identity"] = "uuid" if left and right else "operator_confirmed"
+        result["baseline_failed_nodes"] = number(baseline, "_nodes", "failed")
+        result["baseline_coverage"] = coverage(baseline)
+        if "partial" in (result["coverage"], result["baseline_coverage"]):
+            raise ValueError("Incomplete or inconsistent node counts. Inspect each snapshot separately")
         result["baseline_only_nodes"] = len(set(baseline["nodes"]) - set(current["nodes"]))
     for i, (node_id, node) in enumerate(sorted(current["nodes"].items()), 1):
         row = snapshot(node)
@@ -78,19 +121,67 @@ def analyze(current, baseline=None):
             else:
                 row["comparison"] = "same_node_capacity"
                 row["available_change_bytes"] = row["available_bytes"] - old["available_bytes"]
+        row["confidence"] = "unknown"
+        if row["available_bytes"] is not None:
+            row["confidence"] = "high" if result["coverage"] == "complete" else "medium"
+            if baseline is not None:
+                if row["available_change_bytes"] is None:
+                    row["confidence"] = "unknown"
+                elif result["identity"] != "uuid" or result["baseline_coverage"] != "complete":
+                    row["confidence"] = "medium"
+        elif row["has_stats"] and baseline is None:
+            row["confidence"] = "low"
         result["nodes"].append(row)
     return result
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("current", type=Path)
+    parser.add_argument("current", type=Path, nargs="?")
     parser.add_argument("--baseline", type=Path)
+    parser.add_argument("--confirm-same-cluster", action="store_true",
+                        help="Only after verifying both exports when a UUID is missing")
+    parser.add_argument("--peer", type=int, help="Reference ordinal in this snapshot")
+    parser.add_argument("--guest", type=Path, help="Previously captured passive-v2 stdout")
+    parser.add_argument("--guest-baseline", type=Path, help="Earlier guest interval")
+    parser.add_argument("--confirm-same-guest", action="store_true",
+                        help="Verify that the guest and target disk match across intervals")
+    parser.add_argument("--html", action="store_true", help="Emit a standalone report to stdout")
+    parser.add_argument("--lang", choices=["ko", "en"], default="ko")
     args = parser.parse_args()
+    if args.guest_baseline and not args.guest:
+        parser.error("--guest-baseline requires --guest")
+    if not args.current and (not args.guest or args.baseline or args.peer is not None):
+        parser.error("Supply a Nodes Stats export or --guest alone")
     try:
-        print(json.dumps(analyze(load(args.current), load(args.baseline) if args.baseline else None),
-                         indent=2, allow_nan=False))
+        data = analyze(load(args.current), load(args.baseline) if args.baseline else None,
+                       args.confirm_same_cluster) if args.current else {"nodes":[]}
+        if args.peer is not None:
+            if not 1 <= args.peer <= len(data["nodes"]):
+                raise ValueError("Peer ordinal out of range")
+            data["peer"] = args.peer
+            ref = data["nodes"][args.peer-1]
+            for row in data["nodes"]:
+                for field in ("available_pct", "merge_current", "write_queue"):
+                    if None not in (ref[field], row[field]):
+                        row[field+"_vs_peer"] = round(row[field]-ref[field], 2)
+        if args.guest:
+            from es_disk_report import read_guest
+            data["guest"] = read_guest(args.guest)
+            if args.guest_baseline:
+                from es_disk_report import compare_guest
+                data["guest_comparison"] = compare_guest(data["guest"], read_guest(args.guest_baseline),
+                                                         args.confirm_same_guest)
+        if args.html:
+            from es_disk_report import render
+            print(render(data, args.lang))
+        else:
+            print(json.dumps(data, indent=2, allow_nan=False))
     except (OSError, ValueError, RecursionError) as exc:
-        print("E_INPUT: check JSON format, size, permissions and cluster match (%s)" %
-              type(exc).__name__, file=sys.stderr)
+        message = str(exc) if type(exc) is ValueError else "Check input format or permissions"
+        print("E_INPUT: "+message, file=sys.stderr)
         sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()
