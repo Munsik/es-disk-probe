@@ -6,12 +6,16 @@ trace=$RUNNER_TEMP/passive.trace
 check() {
   strace -qq -f -s 256 -o "$trace" -e trace=%file,%network,write,writev,pwrite64,ioctl,fsync,fdatasync,io_submit,io_uring_setup,kill,setpriority,ioprio_set,mount,umount2 \
     /bin/bash -p es_disk_collect.sh "$@"
-  if grep -E 'O_(WRONLY|RDWR|CREAT|TRUNC|APPEND|TMPFILE)| (socket|connect|sendto|sendmsg|rename[a-z0-9]*|unlinkat|unlink|rmdir|linkat|link|symlink|chmod|chown|truncate|mkdirat|mkdir|mknod|utimensat|pwrite64|fsync|fdatasync|io_submit|io_uring_setup|kill|setpriority|ioprio_set|mount|umount2)\(| writev?\(([03-9]|[0-9]{2,}),' "$trace"; then
+  # Noninteractive Bash probes its controlling terminal before running the script.
+  # Allow only that failed open (no fd). A successful writable open still fails.
+  grep -Fv 'openat(AT_FDCWD, "/dev/tty", O_RDWR|O_NONBLOCK) = -1 ENXIO' "$trace" > "$trace.checked"
+  if grep -E 'O_(WRONLY|RDWR|CREAT|TRUNC|APPEND|TMPFILE)| (socket|connect|sendto|sendmsg|rename[a-z0-9]*|unlinkat|unlink|rmdir|linkat|link|symlink|chmod|chown|truncate|mkdirat|mkdir|mknod|utimensat|pwrite64|fsync|fdatasync|io_submit|io_uring_setup|kill|setpriority|ioprio_set|mount|umount2)\(| writev?\(([03-9]|[0-9]{2,}),' "$trace.checked"; then
     exit 1
   fi
   if grep ' execve(' "$trace" | grep -Ev 'execve\("/(usr/)?bin/(bash|awk|sleep)"'; then exit 1; fi
 }
 check
+if awk '$5=="/" && / - (ext4|xfs) / {ok=1} END { exit !ok }' /proc/self/mountinfo; then check -p /; fi
 for dev in /sys/dev/block/*; do
   if [[ -r "$dev/stat" ]]; then
     check --device "${dev##*/}" --hci --interval 5
