@@ -1,6 +1,6 @@
 #!/bin/bash -p
 # Production entry point. Linux, Bash 3.2+. No temporary files, heredocs,
-# process scans, device opens, filesystem probes, network or privilege changes.
+# process scans, raw disk opens, filesystem probes, network or privilege changes.
 if [ -z "${BASH_VERSION:-}" ]; then
     printf '%s\n' 'E_SHELL: use /bin/bash -p es_disk_collect.sh' >&2
     exit 2
@@ -101,6 +101,19 @@ case "$vendor $product" in
 esac
 printf 'profile=passive-v1 scope=guest context=%s platform_hint=%s backend=unverified\n' "$context" "$hint"
 printf '%s\n' 'boundary=guest_only host_checks=cpu_ready,datastore_latency,policy_throttling,rebuilds,network'
+# Memory pressure and dirty pages help separate guest writeback from a host lead.
+if [[ -r /proc/meminfo ]]; then
+    lines=0
+    while read -r key value unit rest; do
+        lines=$((lines+1))
+        ((lines<=64)) || break
+        [[ $unit == kB && $value =~ ^[0-9]+$ ]] || continue
+        case "$key" in
+            MemAvailable:|Dirty:|Writeback:|SwapTotal:|SwapFree:)
+                printf 'guest_%s_KiB=%s\n' "${key%:}" "$value" ;;
+        esac
+    done < /proc/meminfo
+fi
 for kind in io cpu memory; do
     file=/proc/pressure/$kind
     pressure=unknown
@@ -158,6 +171,9 @@ topology "$device" none 0
 sample() {
     local up unused seq=unknown n
     local -a stat cpu
+    if (( BASH_VERSINFO[0]>4 || (BASH_VERSINFO[0]==4 && BASH_VERSINFO[1]>=2) )); then
+        TZ=UTC0 printf 'sample_epoch_s=%(%s)T\n' -1
+    fi
     read -r up unused < /proc/uptime && [[ $up =~ ^[0-9]+[.][0-9]+$ ]] ||
         fail 4 'E_CLOCK: missing monotonic uptime'
     if [[ -r $dir/diskseq ]]; then

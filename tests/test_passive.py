@@ -22,6 +22,7 @@ class Passive(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.write("proc/self/mountinfo", MOUNT)
+        self.write("proc/meminfo","Dirty: 300 kB\nWriteback: 12 kB\nNotAllowed: 55 kB")
         self.write("proc/pressure/io", "some avg10=1.25 avg60=0.5")
         self.write("sys/class/dmi/id/sys_vendor", "VMware, Inc.")
         self.write("sys/dev/block/253:0/uevent", "DEVNAME=dm-0\nSECRET=private")
@@ -54,8 +55,16 @@ class Passive(unittest.TestCase):
     def test_default_guest(self):
         out = self.probe("--hci")
         for key in ("platform_hint=vmware", "backend=unverified", "psi_io_some_avg10_pct=1.25",
-                    "psi_memory_some_avg10_pct=unknown", "disk=unselected"):
+                    "psi_memory_some_avg10_pct=unknown", "disk=unselected","guest_Dirty_KiB=300","guest_Writeback_KiB=12"):
             self.assertIn(key, out)
+
+    def test_hci_hints(self):
+        for vendor, hint in [("Nutanix","nutanix"),("QEMU","kvm_family"),("private","unknown")]:
+            self.write("sys/class/dmi/id/sys_vendor",vendor)
+            out = self.probe("--hci")
+            self.assertIn("platform_hint="+hint,out)
+            self.assertNotIn("NotAllowed",out)
+            self.assertIn("backend=unverified",out)
 
     def test_lvm(self):
         out = self.probe("-p", "/es/data")
