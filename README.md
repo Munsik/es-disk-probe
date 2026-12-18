@@ -12,6 +12,8 @@ English | [한국어](README.ko.md)
 
 **Breaking CLI change.** The original v0.11.1 collector and old downloads write files. Verify this revision on your workstation first. Old flags including `--light` and `--no-es` fail closed. Do not run the lab bundle, cluster probe, renderer or test suite on production.
 
+[Engineering Notes](https://munsik.github.io/engineering-notes/en/) · [Investigate a slow cluster](https://munsik.github.io/engineering-notes/en/operations/05-slow-cluster/) · [Tools](https://munsik.github.io/engineering-notes/en/tools/#disk)
+
 ## Start on the analyst workstation
 
 **If production permits no additional work, stay with existing evidence.** If you have no saved [Nodes Stats response](https://www.elastic.co/docs/api/elasticsearch/operation/operation-nodes-stats), use existing dashboards and stop. Do not make a fresh API request to fill gaps.

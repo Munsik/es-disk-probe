@@ -4,6 +4,8 @@
 
 **운영 서버에서 자원 사용과 변경이 모두 금지되면 서버에 아무것도 복사하거나 실행하지 마세요.** 이미 수집한 자료만 별도 분석 PC에서 확인하세요. 이 저장소는 비공식 진단 도구입니다.
 
+[Engineering Notes](https://munsik.github.io/engineering-notes/) · [클러스터 성능 저하 점검](https://munsik.github.io/engineering-notes/operations/05-slow-cluster/) · [도구](https://munsik.github.io/engineering-notes/tools/#disk)
+
 ## 먼저 실행 경로를 선택하세요
 
 | 제약 | 사용할 경로 | 결과 |
