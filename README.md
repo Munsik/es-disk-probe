@@ -1,8 +1,10 @@
+**English** · [한국어](README.ko.md)
+
 # es-disk-probe
 
-English | [한국어](README.ko.md)
+If production nodes must stay untouched, **do not copy or run anything on them**. Use existing monitoring or previously exported files on a separate workstation. This is an unofficial diagnostic tool.
 
-**Zero additional work on production means no deployment and no execution on the node.** Use existing monitoring or previously exported files on a separate workstation. This is an unofficial diagnostic tool.
+## Choose a collection method
 
 | Environment | Entry point | Behavior |
 |---|---|---|
@@ -15,6 +17,8 @@ English | [한국어](README.ko.md)
 [Engineering Notes](https://munsik.github.io/engineering-notes/en/) · [Investigate a slow cluster](https://munsik.github.io/engineering-notes/en/operations/05-slow-cluster/) · [Tools](https://munsik.github.io/engineering-notes/en/tools/#disk)
 
 ## Start on the analyst workstation
+
+For an existing export, start with `es_disk_offline.py`. Use `--peer 1` only after checking that the first node in this export has a comparable role and workload. Peer numbers can change between exports.
 
 **If production permits no additional work, stay with existing evidence.** If you have no saved [Nodes Stats response](https://www.elastic.co/docs/api/elasticsearch/operation/operation-nodes-stats), use existing dashboards and stop. Do not make a fresh API request to fill gaps.
 
