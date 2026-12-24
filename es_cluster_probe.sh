@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# es_cluster_probe.sh  (v0.11.1)
+# es_cluster_probe.sh  (v0.12.0)
 # Queries an Elasticsearch cluster "from the disk point of view". (READ-ONLY)
 #
 #  - Calls only ES read APIs (GET). No settings changes, no index writes.

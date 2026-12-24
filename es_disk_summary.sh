@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# es_disk_summary.sh  (v0.11.1)
+# es_disk_summary.sh  (v0.12.0)
 # Summarizes a collected bundle into a verdict with bash + awk only. Shows results right away even on servers without Python (RHEL 7 etc.).
 # Runs automatically when es_disk_collect.sh finishes. To run it separately:
 #
