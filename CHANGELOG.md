@@ -2,6 +2,20 @@
 
 Entries from 0.11.0 on are in English. Older entries are kept in Korean as written.
 
+## [Unreleased]
+
+Production use and lab use are now separate tools. **The meaning of `es_disk_collect.sh` changed.**
+
+### Changed
+- `es_disk_collect.sh` is now a passive Linux guest observer. It prints one record to standard output and writes no files. v0.11.1 and earlier write a bundle under the same command name, and their options (`--light`, `--no-es` and others) now end with an error.
+- The former collector is `es_disk_bundle.sh`, for isolated labs. See [BUNDLE.md](BUNDLE.md).
+- `es_cluster_probe.sh` and `es_disk_bundle.sh` run only with `--lab-only` as the first argument.
+
+### Added
+- `es_disk_offline.py` reads Nodes Stats JSON you already have. It compares nodes with `--peer` and time points with `--baseline`, and makes no Elasticsearch request.
+- Guest records can be read with `--guest`, compared with `--guest-baseline`, and rendered with `--html` in Korean or English. The language follows the workstation locale.
+- CI audits the system calls of the passive observer on Ubuntu 22.04 and 24.04.
+
 ## [0.11.1] - 2026-09-30
 
 Fixes from a full review of both languages. Verdict rules are unchanged.

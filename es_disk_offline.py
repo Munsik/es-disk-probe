@@ -1,6 +1,8 @@
 """Workstation only. Read existing Elasticsearch Nodes Stats JSON. No API client."""
 import argparse
 import json
+import locale
+import os
 import sys
 from pathlib import Path
 
@@ -135,6 +137,12 @@ def analyze(current, baseline=None, confirm_same_cluster=False):
     return result
 
 
+def default_lang():
+    """ko when the workstation locale is Korean, otherwise en. Windows has no LANG, so ask Python there."""
+    name = next((os.environ[v] for v in ("LC_ALL", "LC_MESSAGES", "LANG") if os.environ.get(v)), None)
+    return "ko" if (name or locale.getlocale()[0] or "").lower().startswith("ko") else "en"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("current", type=Path, nargs="?")
@@ -147,7 +155,8 @@ def main():
     parser.add_argument("--confirm-same-guest", action="store_true",
                         help="Verify that the guest and target disk match across intervals")
     parser.add_argument("--html", action="store_true", help="Emit a standalone report to stdout")
-    parser.add_argument("--lang", choices=["ko", "en"], default="ko")
+    parser.add_argument("--lang", choices=["ko", "en"], default=default_lang(),
+                        help="HTML report language. Follows the locale by default")
     args = parser.parse_args()
     if args.guest_baseline and not args.guest:
         parser.error("--guest-baseline requires --guest")

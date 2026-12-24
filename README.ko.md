@@ -67,12 +67,12 @@ UUID가 빠져 있다면 수집 이력에서 같은 클러스터임을 별도로
 
 ### HTML 보고서와 기존 게스트 자료
 
-아래는 **분석 PC 전용** 독립 예시입니다. 보유한 입력에 맞는 한 줄만 선택하세요. `>`는 명령이 실패해도 기존 파일을 비울 수 있습니다. 새 파일명을 사용하고 종료 코드가 0일 때만 결과를 여세요. `--html`은 기본 한국어이며 `--lang en`으로 영문을 선택합니다.
+아래는 **분석 PC 전용** 독립 예시입니다. 보유한 입력에 맞는 한 줄만 선택하세요. `>`는 명령이 실패해도 기존 파일을 비울 수 있습니다. 새 파일명을 사용하고 종료 코드가 0일 때만 결과를 여세요. HTML 언어는 분석 PC의 locale을 따르며 `--lang ko`나 `--lang en`으로 바꿀 수 있습니다.
 
 ```bash
 python3 -B es_disk_offline.py current.json --peer 1 --html > nodes.html
 python3 -B es_disk_offline.py --guest guest.txt --html > guest.html
-python3 -B es_disk_offline.py current.json --guest guest.txt --lang en --html > review.html
+python3 -B es_disk_offline.py current.json --guest guest.txt --html > review.html
 ```
 
 - `--peer 1`은 현재 자료의 1번 노드를 기준으로 각 노드의 가용률 차이(%p), 진행 중인 merge 수와 write queue 차이를 표시합니다. 번호는 현재 파일의 노드 ID 정렬 순서로 1부터 시작합니다. 같은 역할과 부하의 노드를 선택하세요. 번호는 파일마다 달라집니다.

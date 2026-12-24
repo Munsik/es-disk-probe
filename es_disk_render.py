@@ -18,7 +18,7 @@ Usage:
 With --lang both (default) it writes <name>.ko.html and <name>.en.html.
 A .tar.gz bundle is unpacked into the system temp directory and left there (the tool deletes nothing).
 """
-import argparse, html, io, json, os, re, sys, tarfile, tempfile, datetime
+import argparse, html, io, json, os, re, sys, tarfile, tempfile
 
 TOOL_VERSION = "0.11.1"
 
