@@ -14,7 +14,7 @@ Find out whether a slow Elasticsearch node is waiting on its disk, and who shoul
 
 If nothing may run on the production node, use the first row only.
 
-**Get the tools from the `main` branch**, with `git clone` or **Code > Download ZIP**. The files under [Releases](https://github.com/Munsik/es-disk-probe/releases) (v0.11.1 and earlier) hold the previous `es_disk_collect.sh`, which has the same name but writes files and takes different options. See the [changelog](CHANGELOG.md).
+**Get the tools from [release v0.12.0 or later](https://github.com/Munsik/es-disk-probe/releases)**, or clone `main`. In v0.11.1 and earlier, `es_disk_collect.sh` has the same name but writes files and takes different options. See the [changelog](CHANGELOG.md).
 
 ## Analyze a saved file on your PC
 
