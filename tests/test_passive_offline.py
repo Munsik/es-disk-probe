@@ -1,7 +1,8 @@
 import unittest, json, tempfile
 from pathlib import Path
 from es_disk_offline import load
-from es_disk_offline import analyze
+from unittest.mock import patch
+from es_disk_offline import analyze, default_lang
 
 
 def report(ts=100, available=10, capacity=100):
@@ -12,6 +13,12 @@ def report(ts=100, available=10, capacity=100):
 
 
 class Offline(unittest.TestCase):
+    def test_default_language_follows_locale(self):
+        for env, system, expected in [({"LANG":"ko_KR.UTF-8"},None,"ko"),({"LANG":"en_US.UTF-8"},"Korean_Korea","en"),
+                                      ({"LC_ALL":"C","LANG":"ko_KR.UTF-8"},None,"en"),({},"Korean_Korea","ko"),({},None,"en")]:
+            with patch.dict("os.environ",env,clear=True), patch("locale.getlocale",return_value=(system,None)):
+                self.assertEqual(default_lang(),expected)
+
     def test_no_identity(self):
         data=analyze(report())
         self.assertNotIn("secret",str(data))

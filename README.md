@@ -67,15 +67,15 @@ If a UUID is absent, append `--confirm-same-cluster` only after verifying the so
 
 ### HTML reports and existing guest records
 
-**Workstation only.** Pick one line matching your inputs. Shell redirection with `>` can truncate an existing file even on failure. Use a fresh output name and open it only after exit 0. HTML defaults to Korean. Select English with `--lang en`.
+**Workstation only.** Pick one line matching your inputs. Shell redirection with `>` can truncate an existing file even on failure. Use a fresh output name and open it only after exit 0. The HTML language follows the workstation locale. Choose one with `--lang ko` or `--lang en`.
 
 ```bash
-python3 -B es_disk_offline.py current.json --peer 1 --html --lang en > nodes.html
-python3 -B es_disk_offline.py --guest guest.txt --html --lang en > guest.html
-python3 -B es_disk_offline.py current.json --guest guest.txt --html --lang en > review.html
+python3 -B es_disk_offline.py current.json --peer 1 --html > nodes.html
+python3 -B es_disk_offline.py --guest guest.txt --html > guest.html
+python3 -B es_disk_offline.py current.json --guest guest.txt --html > review.html
 ```
 
-Peer comparisons use ordinals starting at 1 in sorted node ID order within the current file. Choose similar roles and workloads. Choose a node with a comparable role and workload. Differences are percentage points of available space, active merge count and write queue depth.
+Peer comparisons use ordinals starting at 1 in sorted node ID order within the current file. Choose a node with a comparable role and workload. Differences are percentage points of available space, active merge count and write queue depth.
 
 Guest input accepts one previously captured complete passive-v2 stdout record up to 32 KiB. Never assume it matches a particular node or timestamp. Confidence describes the completeness of capacity or interval evidence. Complete capacity evidence ranks high. Limited coverage or manual identity confirmation caps confidence at medium. Partial evidence and missing device continuity lower confidence. Missing or incomparable data stays unknown. A single guest interval never ranks above medium.
 
@@ -84,7 +84,7 @@ Guest input accepts one previously captured complete passive-v2 stdout record up
 Use two existing passive-v2 intervals on the workstation. Independently confirm the same guest and disk first. Both need timestamps, which can be missing on Bash before 4.2. Overlapping or reversed intervals, different platform hints or requested durations or changed device topology block comparison. Reused device numbers may go undetected.
 
 ```bash
-python3 -B es_disk_offline.py --guest current.txt --guest-baseline before.txt --confirm-same-guest --html --lang en > comparison.html
+python3 -B es_disk_offline.py --guest current.txt --guest-baseline before.txt --confirm-same-guest --html > comparison.html
 ```
 
 Bars share a scale within each row. Deltas are current minus previous, in percentage points for percentages. No completions means N/A for that direction’s await. Check load and I/O mix before interpreting changes.
