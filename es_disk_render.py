@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-es_disk_render.py (v0.11.1)
+es_disk_render.py (v0.12.0)
 Reads a bundle (directory or .tar.gz) produced by es_disk_collect.sh and
 computes metrics → evaluates them → generates an HTML report.
 
@@ -20,7 +20,7 @@ A .tar.gz bundle is unpacked into the system temp directory and left there (the 
 """
 import argparse, html, io, json, os, re, sys, tarfile, tempfile
 
-TOOL_VERSION = "0.11.1"
+TOOL_VERSION = "0.12.0"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Report language. All user-facing text lives in i18n/<lang>.txt (key = "text").
@@ -3675,7 +3675,7 @@ def render(R, out_path):
     if R.get("top"):
         h.append(T("r.1061"))
         for f in R["top"]:
-            first = re.split(r'(?<=[.다])\s', f.action, 1)[0]
+            first = re.split(r'(?<=[.다])\s', f.action, maxsplit=1)[0]
             h.append('<li><span class="tag" style="background:{}">{}</span> <b>{}</b> <span class="who">{}</span><div class="note">{}</div></li>'.format(
                 COLOR[f.sev], SEV_LABEL[f.sev], E(f.title), E(f.owner), E(first)))
         h.append(T("r.1062"))

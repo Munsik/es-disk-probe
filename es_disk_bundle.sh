@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# es_disk_bundle.sh  (v0.11.1)
+# es_disk_bundle.sh  (v0.12.0)
 # Elasticsearch node Disk I/O diagnostics: data collector (READ-ONLY)
 #
 #  - Does not change system settings. Only reads /proc and /sys and calls ES read APIs (GET).
@@ -88,7 +88,7 @@ t() {  # t key [values...]  → values go into {1}, {2} ...
 _catload "$HERE/i18n/$LNG.txt" c.; _catload "$HERE/i18n/ko.txt" c.
 export LC_ALL=C
 
-VERSION="0.11.1"
+VERSION="0.12.0"
 DUR=300; INT=5; OUT_BASE="/tmp"; OUT_GIVEN=0; STORAGE="auto"; PLATFORM="auto"; SMART=0; HW=1
 ES_URL=""; ES_USER=""; NO_ES=0; NO_RENDER=0; NO_CLUSTER=0
 NO_ESLOG=0; NO_KLOG=0; NO_SAR=0; NO_MAPS=0; NO_IDXSTATS=0
