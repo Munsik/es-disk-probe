@@ -2,37 +2,33 @@
 
 # es-disk-probe
 
-**운영 서버에서 자원 사용과 변경이 모두 금지되면 서버에 아무것도 복사하거나 실행하지 마세요.** 이미 수집한 자료만 별도 분석 PC에서 확인하세요. 이 저장소는 비공식 진단 도구입니다.
+Elasticsearch 노드가 느릴 때 원인이 디스크인지, 다음은 누가 봐야 하는지(Elasticsearch, VM, 스토리지 담당자) 가려내는 도구입니다. 이미 가지고 있는 자료를 분석하거나 노드에서 잠깐 상태를 읽습니다. 설치할 것도 없고 설정도 바꾸지 않습니다.
 
-[Engineering Notes](https://munsik.github.io/engineering-notes/) · [클러스터 성능 저하 점검](https://munsik.github.io/engineering-notes/operations/05-slow-cluster/) · [도구](https://munsik.github.io/engineering-notes/tools/#disk)
+## 어떤 도구를 쓸까요?
 
-## 먼저 실행 경로를 선택하세요
-
-| 제약 | 사용할 경로 | 결과 |
+| 작업할 수 있는 곳 | 도구 | 결과 |
 |---|---|---|
-| 운영 서버에서 추가 작업 금지 | 기존 Nodes Stats JSON과 기존 모니터링 기록을 분석 PC에서 확인 | 파일시스템 가용량, 이전 대비 변화, 당시 merge와 쓰기 대기열 |
-| 고객이 짧은 게스트 관측을 허용 | Linux VM에서 `es_disk_collect.sh`만 사용 | 표준 출력, 한 번 읽기 또는 지정한 장치 두 번 읽기 |
-| 테스트 환경에서 전체 번들 필요 | [기존 번들 안내](BUNDLE.ko.md) | 파일 생성, 추가 조회, 압축 및 리포트. 운영용이 아닙니다. |
+| 내 PC (저장해 둔 Nodes Stats JSON 필요) | `es_disk_offline.py` | 노드별 디스크 여유 공간, 진행 중인 merge, write queue. 다른 노드나 이전 파일과 비교할 수 있고 JSON이나 HTML로 나옵니다 |
+| Elasticsearch가 도는 Linux VM (짧은 점검 승인 필요) | `es_disk_collect.sh` | Guest OS의 I/O 대기, 메모리, 디스크 카운터. 터미널에만 출력하고 파일은 만들지 않습니다 |
+| 분리된 테스트 환경 | [`es_disk_bundle.sh`, `es_cluster_probe.sh`](BUNDLE.ko.md) | 전체 진단 번들과 리포트. 운영 서버에서는 실행하지 마세요 |
 
-**호환성 변경** 기존 v0.11.1과 명령 이름이 같습니다. 구버전, 기존 설치본, 다운로드한 이전 ZIP은 파일을 생성합니다. 이 변경이 적용된 버전인지 분석 PC에서 먼저 확인하세요. 기존 번들 옵션은 새 수집기에서 오류로 종료합니다. `--light`, `--no-es` 등은 무변경 보장이 아닙니다. 운영 서버에서 `es_disk_bundle.sh`, `es_cluster_probe.sh`, 렌더러, 테스트 스크립트는 실행하지 마세요.
+운영 서버에서 아무것도 실행할 수 없다면 첫 번째 도구만 쓰세요.
 
-## 분석 PC에서 시작하기
+**도구는 `main` 브랜치에서 받으세요.** `git clone`이나 **Code > Download ZIP**을 쓰면 됩니다. [Releases](https://github.com/Munsik/es-disk-probe/releases)에 있는 v0.11.1 이하 파일에는 예전 `es_disk_collect.sh`가 들어 있습니다. 이름은 같지만 파일을 만들고 옵션도 다릅니다. 자세한 내용은 [변경 이력](CHANGELOG.md)에 있습니다.
 
-기존 내보내기 파일이 있다면 `es_disk_offline.py`부터 사용하세요. `--peer 1`을 적용하기 전에 이번 파일의 첫 노드가 비교 대상과 역할과 부하 면에서 비슷한지 확인하세요. 노드 번호는 파일마다 달라질 수 있습니다.
+## 내 PC에서 저장된 파일 분석하기
 
-**운영 서버에 추가 작업이 허용되지 않는다면 이 절과 기존 자료 해석까지만 진행하세요.** 이미 보관 중인 [Nodes Stats 응답](https://www.elastic.co/docs/api/elasticsearch/operation/operation-nodes-stats)이 없으면 기존 모니터링 화면만 확인하고 종료합니다. 자료를 채우기 위해 새 API 요청을 보내지 마세요.
-
-1. 고객이 승인한 분석 PC의 별도 비공개 폴더에 같은 버전의 `es_disk_offline.py`와 `es_disk_report.py`를 둡니다. Python 3.8 이상과 표준 라이브러리만 사용합니다. `-B`는 파이썬 바이트코드 캐시 생성을 막습니다.
-2. 이미 확보한 JSON 응답 본문 한 건을 `current.json`으로 준비합니다. 파일당 최대 64 MiB입니다. ZIP, 콘솔 요청문, 여러 응답을 이어 붙인 파일은 사용할 수 없습니다. `nodes` 아래에 노드 ID별 통계가 있어야 합니다. 가용률에는 `fs.total.total_in_bytes`와 `fs.total.available_in_bytes`가 모두 필요합니다.
-3. 그 폴더에서 아래 명령으로 먼저 한 건만 확인합니다. 기본 출력은 터미널의 JSON입니다. `coverage`와 `failed_nodes`부터 확인하세요. `partial`이면 응답한 노드로 해석 범위를 좁히고, `unknown`이면 전체 수집 여부를 알 수 없습니다.
+Python 3.8 이상이 필요합니다. `es_disk_offline.py`와 `es_disk_report.py`를 같은 폴더에 두세요. 입력은 [Nodes Stats](https://www.elastic.co/docs/api/elasticsearch/operation/operation-nodes-stats) 응답 하나를 저장한 JSON 파일이고 64 MiB까지 읽습니다. ZIP 파일이나 여러 응답을 이어 붙인 파일은 읽지 못합니다.
 
 ```bash
 python3 -B es_disk_offline.py current.json
 ```
 
-### 고객 데이터 없이 결과 확인하기
+결과에서 `coverage`부터 확인하세요. `complete`는 모든 노드가 응답했다는 뜻이고, `partial`은 일부가 빠졌다는 뜻입니다. `unknown`이면 파일만으로는 알 수 없습니다.
 
-빈 연습 폴더에 두 Python 파일을 준비하고 아래 가상 데이터를 `current.json`으로 저장하세요. 실제 파일과 섞지 마세요.
+### 샘플 데이터로 해 보기
+
+빈 폴더에 Python 파일 두 개를 넣고 아래 내용을 `current.json`으로 저장하세요.
 
 ```json
 {
@@ -49,139 +45,97 @@ python3 -B es_disk_offline.py current.json
 python3 -B es_disk_offline.py current.json --peer 1
 ```
 
-예상 결과는 `coverage=complete`, 노드 1의 가용률 30%, 노드 2의 가용률 12%입니다. 노드 2의 `available_pct_vs_peer`는 -18%p입니다. 노드 1의 `write_queue`는 `null`(정보 없음), 노드 2는 `0`(해당 순간 대기 없음)입니다. 가용률 차이만으로 디스크 장애나 지연을 판단할 수 없습니다.
+노드 1은 여유 공간이 30%, 노드 2는 12%입니다. 그래서 노드 2의 `available_pct_vs_peer`가 -18로 나옵니다. 노드 1의 `write_queue`는 파일에 값이 없어 `null`이고, 노드 2는 대기 중인 작업이 없어 `0`입니다.
 
-### 이전 시점과 비교하기
+### 비교하고 리포트 만들기
 
-`previous.json`은 더 오래된 원본입니다. 두 파일의 `cluster_name`이 같고 양쪽에 동일한 `cluster_uuid`가 있으면 다음 명령을 사용합니다.
+| 하려는 일 | 옵션 |
+|---|---|
+| 노드 하나를 기준으로 나머지 비교 | `--peer 1` |
+| 같은 클러스터의 이전 파일과 비교 | `--baseline previous.json` |
+| `es_disk_collect.sh`로 받은 기록 추가 | `--guest guest.txt` |
+| 같은 VM, 같은 디스크의 Guest 기록 두 개 비교 | `--guest current.txt --guest-baseline before.txt --confirm-same-guest` |
+| HTML 리포트 저장 | `--html > report.html` |
 
-```bash
-python3 -B es_disk_offline.py current.json --baseline previous.json
-```
+- `--peer` 번호는 현재 파일의 노드 ID를 정렬한 순서이고 1부터 시작합니다. 역할과 부하가 비슷한 노드를 고르세요. 파일이 바뀌면 번호도 달라질 수 있습니다.
+- `--baseline`을 쓰려면 두 파일의 `cluster_name`과 `cluster_uuid`가 같아야 합니다. UUID가 빠져 있어도 같은 클러스터가 확실하면 `--confirm-same-cluster`를 붙이세요. UUID가 서로 다르면 비교하지 않습니다.
+- `available_change_bytes`는 같은 노드의 여유 공간 변화입니다. 다른 프로세스도 디스크를 쓰므로 Elasticsearch가 쓴 양으로 보면 안 됩니다.
+- `merge_current`와 `write_queue`는 그 순간의 값입니다. `devices`의 카운터는 누적값이라 파일 하나로는 현재 응답시간을 알 수 없습니다.
+- `--guest`에는 정상으로 끝난 기록 하나(최대 32 KiB)를 넣습니다. `--guest-baseline`으로 비교하려면 두 기록 모두 구간 측정이어야 하고 시각이 있어야 합니다. 시각은 VM의 Bash가 4.2 이상일 때 기록됩니다.
+- HTML 언어는 PC 설정을 따릅니다. `--lang ko`나 `--lang en`으로 바꿀 수 있습니다. 종료 코드가 0일 때만 결과 파일을 여세요.
 
-UUID가 빠져 있다면 수집 이력에서 같은 클러스터임을 별도로 확인한 경우에만 위 명령 끝에 `--confirm-same-cluster`를 붙이세요. 이름만 같으면 단일 파일만 분석하세요. UUID 충돌은 이 옵션으로도 무시할 수 없습니다.
+결과의 `confidence`는 입력 자료가 얼마나 완전한지를 나타냅니다. 디스크 상태 점수가 아닙니다.
 
-- 각 응답 안에서 실패 노드가 있거나 집계 수가 실제 노드 수와 맞지 않으면 비교가 거부됩니다. 두 시점 사이의 노드 증감은 별도로 처리합니다. `node_unmatched`는 이전에 매칭되는 ID가 없는 노드이고 `baseline_only_nodes`는 이전에만 있던 노드 수입니다.
-- 동일 노드 ID에서 `fs.timestamp`(밀리초)가 증가하고 총용량이 같아야 `available_change_bytes`가 계산됩니다. 예를 들어 50 GiB에서 42 GiB로 줄었다면 -8 GiB입니다. 같은 용량의 디스크 교체나 다른 프로세스의 쓰기도 가능하므로 ES가 쓴 양으로 간주하지 마세요.
-- `merge_current`와 `write_queue`는 해당 시점의 값입니다. `devices`의 읽기·쓰기 횟수와 용량은 원본 누적값입니다. 이 값만으로 현재 지연이나 ES 전용 IOPS를 계산하지 않습니다.
+## Linux VM에서 상태 읽기
 
-### HTML 보고서와 기존 게스트 자료
+컨테이너가 아니라 VM에서 일반 계정으로 실행합니다. Bash 3.2 이상이면 되고 sudo, 비밀번호, Elasticsearch 접속은 필요 없습니다. 실행하기 전에 대상 VM, 계정, 시간을 승인받으세요.
 
-아래는 **분석 PC 전용** 독립 예시입니다. 보유한 입력에 맞는 한 줄만 선택하세요. `>`는 명령이 실패해도 기존 파일을 비울 수 있습니다. 새 파일명을 사용하고 종료 코드가 0일 때만 결과를 여세요. HTML 언어는 분석 PC의 locale을 따르며 `--lang ko`나 `--lang en`으로 바꿀 수 있습니다.
-
-```bash
-python3 -B es_disk_offline.py current.json --peer 1 --html > nodes.html
-python3 -B es_disk_offline.py --guest guest.txt --html > guest.html
-python3 -B es_disk_offline.py current.json --guest guest.txt --html > review.html
-```
-
-- `--peer 1`은 현재 자료의 1번 노드를 기준으로 각 노드의 가용률 차이(%p), 진행 중인 merge 수와 write queue 차이를 표시합니다. 번호는 현재 파일의 노드 ID 정렬 순서로 1부터 시작합니다. 같은 역할과 부하의 노드를 선택하세요. 번호는 파일마다 달라집니다.
-- `--guest`는 이미 확보한 정상 종료 passive-v2 표준 출력 한 건(최대 32 KiB)을 사용합니다. 구버전이나 중단된 출력은 거부합니다. ES와 게스트의 노드 및 시간대가 같은지 직접 대조하세요.
-- 신뢰도는 공간 비교나 구간 관측에 필요한 데이터의 완전성입니다. 가용량과 전체 노드 수가 확인되면 높음, 확인이 제한적이면 중간, 일부 지표만 있거나 장치 연속성이 불확실하면 낮음으로 표시합니다. 근거가 없거나 비교할 수 없으면 판단 불가입니다. 게스트 구간 하나의 최대 신뢰도는 중간입니다.
-
-### 게스트의 이전 구간과 비교
-
-분석 PC에 이미 보관된 두 구간을 비교합니다. 게스트 식별자를 수집하지 않으므로 같은 VM과 같은 디스크임을 별도로 확인한 경우에만 아래 명령을 사용하세요. 두 자료 모두 passive-v2 구간 측정 시각이 있어야 하며 Bash 4.2 미만에서는 시각이 없을 수 있습니다. 시간 중복, 역순, 플랫폼 힌트, 측정 간격 또는 장치 계층 차이가 있으면 비교를 거부합니다. 장치 번호 재사용은 검출되지 않을 수 있습니다.
-
-```bash
-python3 -B es_disk_offline.py --guest current.txt --guest-baseline before.txt --confirm-same-guest --html > comparison.html
-```
-
-각 행의 두 막대는 해당 지표의 큰 값에 맞춰 표시합니다. 변화량은 현재 값에서 이전 값을 뺀 값이며 비율 지표는 %p입니다. 완료된 작업이 없는 방향의 await는 N/A입니다. 부하가 다르면 한 구간의 변화만으로 성능 개선을 판단하지 마세요.
-
-## Linux VM 관측 전 승인 확인
-
-**다음 중 하나라도 불확실하면 여기서 중단하세요.**
-
-- 고객이 파일 반입 여부, 실행 계정, 대상 VM, 관측 범위와 시간을 승인했는지 확인합니다. 컨테이너 밖 Linux VM에서 ES와 같은 마운트 네임스페이스의 일반 계정만 사용합니다. 게스트에서도 CPU와 메모리를 조금이라도 쓰면 안 되는 경우 실행할 수 없습니다.
-- 분석 PC에서 배포 대상 파일을 승인본과 대조하세요. 아래는 [검토 기준 원본 a14c433](https://github.com/Munsik/es-disk-probe/blob/a14c433fb7390ff0af6900ba06f61930b0e45885/es_disk_collect.sh)에만 해당합니다. 해시가 다르면 배포를 보류하고 버전과 줄바꿈을 확인하세요. 이후 버전은 해당 승인본과 다시 대조합니다. 운영 서버에서 `--help`로 구버전을 판별하지 마세요.
+복사할 파일이 검토를 마친 버전인지 PC에서 먼저 확인합니다.
 
 ```bash
 python3 -B -c "import hashlib; print(hashlib.sha256(open('es_disk_collect.sh','rb').read()).hexdigest())"
 ```
 
-SHA-256 (a14c433)  `bcdf2a7c82ed4729f860cbb8500a2411bceb2e58afc72d584030dc3cbb5c705c`
+[a14c433 버전](https://github.com/Munsik/es-disk-probe/blob/a14c433fb7390ff0af6900ba06f61930b0e45885/es_disk_collect.sh)의 SHA-256: `bcdf2a7c82ed4729f860cbb8500a2411bceb2e58afc72d584030dc3cbb5c705c`
 
-- Linux Bash 3.2 이상이 필요합니다. 설치, sudo, chmod, 인증정보, ES 접속은 필요 없습니다. 운영 서버에서 `>`, `tee`, 자동 반복, 디버그 추적을 사용하지 마세요. `es_disk_bundle.sh`와 `es_cluster_probe.sh`는 격리된 실습 환경 전용입니다.
-- 스크립트 앞의 `-p`는 Bash가 환경에서 시작 파일과 함수를 가져오는 동작을 제한합니다. 일반 사용자에게 root 권한을 부여하지 않습니다. 스크립트 뒤의 `-p`는 데이터 경로 옵션입니다. `--hci`는 HCI 환경으로 확인된 경우에만 남기세요.
-
-### 승인된 관측 한 가지만 선택
-
-B와 C는 담당자가 확인한 값을 각각 `ES_DATA_PATH`(실제 절대 경로), `BLOCK_ID`(숫자 major:minor)로 사용하는 예입니다. 값이 비어 있으면 셸이 실행을 막습니다. 기존 변수 값도 반드시 대조하세요. `--device`는 경로 검증을 생략하므로 마운트 오류를 우회하는 용도로 쓰지 마세요.
-
-A. 게스트 전반의 메모리와 자원 대기만 한 번 확인합니다.
+VM에서는 아래 셋 중 하나만 실행합니다.
 
 ```bash
-/bin/bash -p es_disk_collect.sh --hci
+# A. VM 전체의 메모리, swap, I/O 대기
+/bin/bash -p es_disk_collect.sh
+
+# B. 데이터 경로가 있는 디스크의 누적 카운터
+/bin/bash -p es_disk_collect.sh -p "${ES_DATA_PATH:?set ES_DATA_PATH}"
+
+# C. 디스크 하나의 10초 동안 IOPS, 응답시간, 큐
+/bin/bash -p es_disk_collect.sh --device "${BLOCK_ID:?set BLOCK_ID}" --interval 10
 ```
 
-B. 경로에 대응하는 장치의 누적 카운터를 한 번 확인합니다.
+- 응답시간은 C에서만 나옵니다. A와 B는 한 번만 읽습니다. `--interval`은 5초에서 60초까지 지정할 수 있고 `-p`와도 같이 쓸 수 있습니다.
+- `ES_DATA_PATH`에는 `path.data`의 실제 절대 경로를 넣습니다. symlink 경로는 안 됩니다. `BLOCK_ID`는 `lsblk`에 나오는 `8:16` 같은 장치 번호입니다.
+- 지원하는 파일시스템은 ext2/3/4, XFS, F2FS입니다. LVM이나 파티션을 쓰면 연결된 장치를 8개까지 보여 줍니다. 각 장치의 수치를 더하지 마세요.
+- HCI 환경이면 `--hci`를 붙이세요. 결과에 환경만 표시합니다.
+- `/bin/bash` 바로 뒤의 `-p`는 Bash 시작 파일을 읽지 않게 합니다. 권한이 올라가지는 않습니다.
 
-```bash
-/bin/bash -p es_disk_collect.sh --hci -p "${ES_DATA_PATH:?verify ES_DATA_PATH}"
-```
+실행한 직후 `printf 'exit=%s\n' "$?"`로 종료 코드를 확인하세요. 코드가 0이고 마지막 줄이 `complete=guest`(A), `complete=snapshot`(B), `complete=interval`(C)로 끝날 때만 결과를 쓰세요.
 
-C. 승인된 장치 하나를 10초 간격으로 두 번 읽습니다.
+PC에서 분석하려면 `profile=passive-v2`부터 마지막 줄까지 텍스트로 저장해 `--guest`에 넣습니다. 프롬프트와 명령은 빼고, VM에서 파일로 저장하지는 마세요.
 
-```bash
-/bin/bash -p es_disk_collect.sh --hci --device "${BLOCK_ID:?verify BLOCK_ID}" --interval 10
-```
+이 스크립트는 커널 통계만 읽습니다. 데이터 파일이나 디스크를 직접 열지 않고, 프로세스를 조회하거나 네트워크를 쓰지도 않습니다. [Ubuntu 22.04와 24.04 CI](https://github.com/Munsik/es-disk-probe/actions/runs/49742214896)에서 메모리는 한 번 읽을 때 3,584~3,676 KiB, 5초 구간을 잴 때 3,840~3,992 KiB를 썼습니다.
 
-- A는 게스트 전체의 PSI, 가용 메모리, Dirty, Writeback, swap과 가상화 힌트를 확인합니다. 디스크를 임의로 고르지 않습니다.
-- B는 같은 마운트 네임스페이스의 절대 경로를 mountinfo에 문자열로 대조합니다. 경로를 열거나 symlink를 따라가지 않으므로 경로 존재와 실제 ES 소유 여부는 검증하지 않습니다. ext2/3/4, XFS, F2FS를 지원합니다. 루트에 실제 데이터가 있는 경우만 `-p /`를 사용하세요.
-- C는 사전에 확인한 major:minor 한 개에 한해 5~60초 간격으로 두 번 읽습니다. 자동 반복은 없습니다. 경로에는 awk, 구간 측정에는 awk와 sleep이 필요합니다. 장치 계층은 최대 8개, 깊이 4까지 표시합니다. 게스트의 DM/LVM, 파티션, 상위 디스크 수치를 합산하지 마세요.
-- 이 스크립트는 데이터 파일, 로그, 원시 블록 장치, ES 프로세스와 API를 조회하지 않습니다. 설정 변경, 네트워크 연결, 벤치마크, 출력 디렉터리, 임시 파일, 압축, SMART, RAID 조회가 없습니다. 커널 통계와 가상화 힌트를 읽습니다. 스크립트·실행 파일 로딩, CPU, 메모리와 OS 감사·접근 기록은 발생할 수 있습니다.
+## 결과 읽는 법
 
-경로를 지정하면 두 시점의 마운트 ID, 장치 번호, 파일시스템을 다시 대조합니다. 장치 계층과 확인 가능한 diskseq도 비교합니다. 계층 한도 초과, 대상 변경, 요청 간격보다 0.021초 이상 짧거나 20%와 0.021초를 초과해 늦어진 구간은 종료 코드 4로 중단합니다. 두 시점 사이에 변경 후 복구된 상태까지 확인할 수는 없습니다. SCSI 드라이버가 노출되면 PVSCSI 또는 VirtIO SCSI 힌트를 표시합니다. NVMe 표기만으로 물리 매체 여부를 구분하지 않습니다.
+10초 동안 읽기 200건이 끝나고 읽기 시간 합계가 800 ms 늘었다면 `read_iops=20`, `read_await_ms=4`입니다. 끝난 쓰기가 없으면 `write_await_ms`는 `unknown`입니다. 모두 평균이며 p95가 아닙니다. `psi_io_some_avg10_pct`는 최근 10초 중 작업 하나 이상이 I/O를 기다린 시간의 비율입니다.
 
-### 종료 확인과 결과 보관
+Guest OS에서는 물리 디스크가 보이지 않습니다. 아래 값이 오르면 담당자와 같은 시간대의 기록을 확인하세요.
 
-1. 실행 직후 같은 셸에서 `printf 'exit=%s\n' "$?"`로 종료 코드를 확인합니다. **0과 해당 끝 표시가 모두 있어야** 사용합니다. 시작은 `profile=passive-v2`, 마지막 줄 끝은 A `complete=guest`, B `complete=snapshot`, C `complete=interval`입니다. 중단되거나 오류가 나면 앞부분에 숫자가 있어도 폐기합니다. 재시도나 권한 확대는 하지 마세요.
-2. 반출이 승인된 경우에만 기존 터미널 클라이언트에서 표준 출력 한 건을 분석 PC에 ASCII 텍스트로 보관합니다. 프롬프트, 명령, 표준 오류, 종료 코드, 화면 줄바꿈을 섞지 마세요. 원본 편집으로 누락된 줄을 채우지 마세요.
-3. 담당자가 VM과 장치 대응 관계, 시각과 시간대, 버전, 종료 코드, 오류 한 줄을 별도로 기록합니다. ES의 `fs_timestamp_ms`는 밀리초, 게스트의 `sample_epoch_s`는 초입니다. 한 보고서에 나란히 표시해도 자동으로 대응시키지 않습니다.
-4. 원본 JSON에는 이름, 경로, IP가 들어갈 수 있습니다. 분석 결과에서도 시각, 장치 구성, 용량으로 환경을 추정할 수 있습니다. 고객 보관·파기 정책을 적용하고 공개 이슈에 원본이나 보고서를 첨부하지 마세요.
-
-### 영향과 판독 범위
-
-[병합 후 CI 측정](https://github.com/Munsik/es-disk-probe/actions/runs/49742214896)에서 Ubuntu 22.04와 24.04의 기본 실행 최대 RSS는 각각 3,584 KiB와 3,676 KiB, 5초 구간은 각각 3,840 KiB와 3,992 KiB였습니다. 해당 실행의 `fs_output=0`은 고객 환경의 무변경이나 자원 사용 상한을 보증하지 않습니다.
-
-예를 들어 10초 동안 읽기 200건이 완료되고 읽기 누적 시간이 800 ms 증가하면 `read_iops=20`, `read_await_ms=4`입니다. 쓰기 완료가 없으면 `write_await_ms=unknown`입니다. `psi_io_some_avg10_pct`는 최근 10초 동안 일부 작업이 I/O로 대기한 시간의 비율을 나타내는 이동 평균입니다. 별도 구간 계산과 관측 창이 다를 수 있습니다.
-
-| 메시지 | 조치 |
+| Guest에서 보이는 증상 | 호스트나 스토리지에서 확인할 것 |
 |---|---|
-| 분석 PC의 `E_INPUT` 또는 종료 2 | 파일 종류, 크기, 비교 순서, 확인 옵션을 점검하고 실패한 HTML은 사용하지 않습니다. |
-| `E_ROOT_FALLBACK`, `E_MOUNT`, `E_FILESYSTEM` | 기존 마운트 구성과 실제 데이터 경로를 대조합니다. 임의로 루트나 다른 장치를 선택하지 않습니다. |
-| `E_REMOUNT`, `E_REPLACED`, `E_TOPOLOGY`, `E_DELTA` | 구간을 폐기하고 같은 시간대의 변경 이력과 지연 기록을 확인합니다. |
-| `continuity=diskseq_unavailable` 또는 `topology=limited` | 장치 연속성이나 계층 확인이 제한됩니다. 장치 교체를 배제하지 마세요. |
+| await와 평균 큐가 함께 증가 | 가상 디스크와 데이터스토어 응답시간, IOPS 제한, 백엔드 큐 |
+| 여러 VM이 동시에 느려짐 | 같은 호스트 사용 여부, 스토리지 rebuild와 resync, 네트워크 혼잡, 다른 VM의 부하 |
+| steal 또는 CPU 대기 증가 | CPU ready와 오버커밋. steal이 0이어도 경합이 있을 수 있습니다 |
+| Dirty, Writeback, 메모리 대기 증가 | balloon, swap, 메모리 회수, Elasticsearch merge |
+| `busy_pct`가 높음 | 같은 디스크의 응답시간. 이 값만으로 디스크가 포화됐다고 볼 수 없습니다 |
 
-## 수집기 오류와 과거 장애 확인
+Elasticsearch 쪽 점검은 [클러스터 성능 저하 점검](https://munsik.github.io/engineering-notes/operations/05-slow-cluster/)을 참고하세요.
 
-이전 고객 환경에서 발생한 오류의 원인은 아직 확인되지 않았습니다. 아래는 코드에서 확인한 실패 경로입니다. 기존에 남은 종료 코드, 오류 한 줄과 당시 옵션 중 민감 정보를 제거한 내용만 확인하세요. 운영 중 재실행이나 권한 확대부터 시도하지 마세요.
+## 오류가 나면
 
-| 증상 | 후보 원인과 처리 |
-|---|---|
-| 시작 전 실패 | sh 실행, CRLF, noexec 또는 Bash 부재. 실행 정책을 바꾸지 말고 분석 PC에서 원본 확인 |
-| 기존 번들 중단 | 쓰기 금지, 여유 공간 50 MB 미만, 임시 경로, 누락된 tar. 새 수집기는 자체 출력 파일을 만들지 않습니다. |
-| 멈춘 것처럼 보임 | 기존 300초 측정, ES 인증 입력, 주소 탐색, 하드웨어 조회. 새 수집기는 이 단계를 모두 생략합니다. |
-| 장치 누락 | 기존 PID 접근 제한, 다중 JVM, 네임스페이스, LVM 또는 잘못된 경로. 명시적인 대상만 사용하세요. |
-| 종료 2 | 옵션 오류 또는 구버전 호출 방식. `--help`는 분석 PC에서 확인하세요. |
-| 종료 3 | 루트로만 추정, 중복 마운트, 마운트 1,024개 초과, 16 KiB 초과 행, NFS·overlay·미지원 파일시스템 또는 장치 미노출 |
-| 종료 4 | procfs 제한, 도구·카운터 누락, 시간 역전 또는 장치 교체·리셋 의심. 부분 결과로 성능을 판정하지 마세요. |
+| 종료 코드 | 뜻 | 할 일 |
+|---|---|---|
+| 2 | 옵션이나 입력 파일이 잘못됨 | PC에서 `--help`를 확인하세요. JSON이면 크기, 형식, 두 파일의 순서를 확인하세요 |
+| 3 | 대상 디스크를 찾지 못함 | 마운트와 실제 데이터 경로를 확인하세요. 장치가 보이지 않거나 지원하지 않는 파일시스템일 수 있습니다 |
+| 4 | 카운터가 없거나 측정 중에 바뀜 | 결과를 버리고 그 시간대에 바뀐 것이 있는지 확인하세요 |
 
-## VM과 HCI 판독
+- `E_ROOT_FALLBACK`: 경로가 root 파일시스템에 있습니다. 데이터가 정말 거기 있을 때만 `-p /`를 쓰세요.
+- `E_MOUNT`, `E_FILESYSTEM`: 마운트가 없거나 중복되거나 지원하지 않는 방식입니다. NFS와 overlay는 지원하지 않습니다.
+- `E_REMOUNT`, `E_REPLACED`, `E_TOPOLOGY`, `E_DELTA`: 측정 중에 디스크가 바뀌었거나 측정 시간이 지정한 간격과 맞지 않습니다.
+- `continuity=diskseq_unavailable`: 커널이 디스크 교체 여부를 알려 주지 않습니다. 교체가 있었는지 따로 확인하세요.
 
-`--hci`는 사용자가 제공하는 환경 정보입니다. VMware, Nutanix, KVM, Hyper-V 등의 DMI 힌트만으로 vSAN, AHV, 물리 매체, 장애 위치를 확정하지 않습니다. 한 시점의 누적값은 현재 지연 시간이 아닙니다. 완료된 I/O가 없으면 해당 await는 unknown입니다. 구간 평균은 p95가 아닙니다.
+JSON과 리포트에는 노드 이름, 경로, 시각, 용량이 들어갈 수 있습니다. 공개 이슈에는 첨부하지 마세요.
 
-| 게스트에서 관찰한 내용 | 같은 시간대에 기존 관리 화면에서 확인할 내용 |
-|---|---|
-| read/write await와 avg_queue 동반 상승 | VM 가상 디스크와 데이터스토어 지연, 정책 한도, 백엔드 대기열 |
-| 여러 VM 동시 악화 | 공통 호스트, 스토리지 재동기화·재구축, 네트워크 혼잡, 다른 VM 부하 |
-| guest steal 또는 CPU PSI 증가 | 하이퍼바이저 CPU ready와 과할당. steal 0만으로 호스트 경합을 배제할 수 없습니다. |
-| Dirty, Writeback, 메모리 PSI 증가 | 기존 swap, balloon, 메모리 회수 지표와 ES merge 시각 |
-| busy_pct 상승 | 병렬 장치의 포화율이나 장애로 단정하지 마세요. 다른 VM과 지연 시간을 함께 확인하세요. |
+## 더 보기
 
-## 공식 참고 자료
+[Engineering Notes](https://munsik.github.io/engineering-notes/) · [테스트 환경용 번들](BUNDLE.ko.md) · [판정 기준](GUARDLINE.ko.md) · [변경 이력](CHANGELOG.md) · [Elasticsearch 경로 설정](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/path) · [Linux I/O 통계](https://docs.kernel.org/admin-guide/iostats.html) · [PSI](https://docs.kernel.org/accounting/psi.html)
 
-[Elasticsearch 경로](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/path) · [Nodes Stats](https://www.elastic.co/docs/api/elasticsearch/operation/operation-nodes-stats) · [Linux 블록 통계](https://docs.kernel.org/admin-guide/iostats.html) · [PSI](https://docs.kernel.org/accounting/psi.html) · [procfs](https://www.kernel.org/doc/html/latest/filesystems/proc.html)
-
-[MIT License](LICENSE)
+개인 프로젝트이며 Elastic 공식 제품은 아닙니다. [MIT License](LICENSE)
