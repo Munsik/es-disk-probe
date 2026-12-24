@@ -14,7 +14,7 @@ Elasticsearch 노드가 느릴 때 원인이 디스크인지, 다음은 누가 �
 
 운영 서버에서 아무것도 실행할 수 없다면 첫 번째 도구만 쓰세요.
 
-**도구는 `main` 브랜치에서 받으세요.** `git clone`이나 **Code > Download ZIP**을 쓰면 됩니다. [Releases](https://github.com/Munsik/es-disk-probe/releases)에 있는 v0.11.1 이하 파일에는 예전 `es_disk_collect.sh`가 들어 있습니다. 이름은 같지만 파일을 만들고 옵션도 다릅니다. 자세한 내용은 [변경 이력](CHANGELOG.md)에 있습니다.
+**[v0.12.0 이상 릴리스](https://github.com/Munsik/es-disk-probe/releases)를 받거나 `main`을 clone하세요.** v0.11.1 이하의 `es_disk_collect.sh`는 이름은 같지만 파일을 만들고 옵션도 다릅니다. 자세한 내용은 [변경 이력](CHANGELOG.md)에 있습니다.
 
 ## 내 PC에서 저장된 파일 분석하기
 
